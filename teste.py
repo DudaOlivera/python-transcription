@@ -1,229 +1,165 @@
 import requests
 import time
-import json
-import sys
+from openai import OpenAI
+from textwrap import fill
+import os  # <<< ADICIONADO: Necessário para manipular nomes de arquivos
 
-# NÃO PRECISAMOS MAIS DO 'import google.generativeai'
-# Isso mata o erro 'v1beta'
+# --- CONFIGURAÇÕES ---
+ASSEMBLYAI_API_KEY ="0721de2a4db34b48b847ffa592f368e1"
+OPENAI_API_KEY = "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"  # precisa de chave da OpenAI (GPT-4o-mini)
 
-# ⬇️ Cole sua chave da AssemblyAI aqui
-ASSEMBLYAI_API_KEY = "0721de2a4db34b48b847ffa592f368e1" 
-# ⬇️⬇️⬇️ COLOQUE SUA *NOVA* CHAVE DO GOOGLE AQUI ⬇️⬇️⬇️
-GOOGLE_API_KEY = "SUA_NOVA_CHAVE_DO_GOOGLE_GEMINI_AQUI" 
+# Inicializa o cliente OpenAI
+client = OpenAI(api_key=OPENAI_API_KEY)
 
 # ---------------------------
-# Upload do áudio local (Mocado)
+# 1️⃣ Upload do áudio
 # ---------------------------
 def upload_audio(file_path):
+    print("🔼 Enviando áudio...")
     upload_url = "https://api.assemblyai.com/v2/upload"
     headers = {"authorization": ASSEMBLYAI_API_KEY}
-
-    def read_file(filename, chunk_size=5242880):
-        with open(filename, "rb") as f:
-            while True:
-                data = f.read(chunk_size)
-                if not data:
-                    break
-                yield data
-
-    try:
-        response = requests.post(upload_url, headers=headers, data=read_file(file_path))
-        response.raise_for_status() 
-        return response.json()["upload_url"]
-    except Exception as e:
-        print(f"🚨 Erro no Upload: {e}")
-        sys.exit(1)
-
+    with open(file_path, "rb") as f:
+        response = requests.post(upload_url, headers=headers, data=f)
+    response.raise_for_status()
+    return response.json()["upload_url"]
 
 # ---------------------------
-# Enviar para AssemblyAI transcrever
+# 2️⃣ Criar transcrição (PT-BR)
 # ---------------------------
-def transcrever_audio(audio_url):
+def criar_transcricao(audio_url):
+    print("📝 Criando transcrição...")
     endpoint = "https://api.assemblyai.com/v2/transcript"
     headers = {"authorization": ASSEMBLYAI_API_KEY, "content-type": "application/json"}
-    data = {"audio_url": audio_url, "speaker_labels": True, "language_code": "pt"}
-
-    try:
-        response = requests.post(endpoint, json=data, headers=headers)
-        response.raise_for_status() 
-    except requests.exceptions.HTTPError as e:
-        print(f"🚨 Erro ao criar transcrição: {e.response.json()}")
-        raise e
-
-    transcript_id = response.json()["id"]
-    status = ""
-    while status != "completed" and status != "failed":
-        poll = requests.get(f"{endpoint}/{transcript_id}", headers=headers)
-        poll.raise_for_status()
-        status = poll.json()["status"]
-        if status == "failed":
-            raise Exception(f"❌ Transcrição falhou: {poll.json().get('error')}")
-        print(f"⏳ Processando... (ID: {transcript_id}) Status: {status}")
-        time.sleep(5)
-
-    print("✅ Transcrição concluída.")
-    return poll.json()
-
-# ---------------------------
-# (NOVO) Resumir usando Google Gemini (API REST - Só com requests)
-# ---------------------------
-def resumir_com_gemini_rest(transcricao_data):
-    """
-    Pega o JSON da transcrição e envia para a API REST do Gemini resumir.
-    Usa apenas a biblioteca 'requests'.
-    """
-    if not GOOGLE_API_KEY or GOOGLE_API_KEY == "SUA_NOVA_CHAVE_DO_GOOGLE_GEMINI_AQUI":
-        print("🤖 A 'GOOGLE_API_KEY' não foi definida na linha 11. Pulando resumo.")
-        return None
-
-    print("🤖 Solicitando resumo com IA (Google Gemini via REST)...")
-    
-    # 1. Formata o texto para a IA
-    texto_para_resumir = ""
-    speaker_map = {"A": "Hunter", "B": "Cliente", "spk_0": "Hunter", "spk_1": "Cliente"}
-    
-    if "utterances" in transcricao_data and transcricao_data["utterances"]:
-        for utt in transcricao_data["utterances"]:
-            speaker_label = utt.get("speaker", "A") 
-            nome = speaker_map.get(speaker_label, f"Falante {speaker_label}")
-            text = utt.get("text", "")
-            texto_para_resumir += f"{nome}: {text}\n"
-    else:
-        texto_para_resumir = transcricao_data.get("text", "")
-
-    if not texto_para_resumir.strip():
-        return "Não foi possível extrair texto da transcrição para resumir."
-
-    # 2. Cria o Prompt
-    prompt_completo = f"""
-    Você é um assistente de vendas e sua tarefa é resumir a seguinte transcrição de uma ligação entre um 'Hunter' (vendedor) e um 'Cliente'.
-
-    Seu resumo deve ser profissional, em português, e estruturado da seguinte forma:
-
-    **1. Motivo da Ligação:**
-    (Descreva o produto/serviço oferecido pelo Hunter e o motivo inicial do contato).
-
-    **2. Posição do Cliente:**
-    (Descreva o interesse do Cliente, suas principais dúvidas, como custo, e se ele já utiliza soluções parecidas).
-
-    **3. Próximos Passos:**
-    (Descreva o que foi combinado no final da ligação, como o envio de um link, agendamento de reunião, etc.).
-
-    **Transcrição para Resumir:**
-    ---
-    {texto_para_resumir}
-    ---
-    """
-    
-    # 3. Configura a chamada REST
-    # Este é o "ramal" novo, que usa 'v1' e não 'v1beta'
-    url_rest = f"https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent?key={GOOGLE_API_KEY}"
-    
-    # O formato do JSON é um pouco diferente pela API REST
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt_completo}
-                ]
-            }
-        ]
+    data = {
+        "audio_url": audio_url,
+        "speaker_labels": True,
+        "language_code": "pt",
     }
-    
-    headers = {"Content-Type": "application/json"}
+    response = requests.post(endpoint, headers=headers, json=data)
+    response.raise_for_status()
+    return response.json()["id"]
 
-    # 4. Faz a chamada com 'requests'
-    try:
-        response = requests.post(url_rest, headers=headers, json=payload, timeout=30)
-        response.raise_for_status() # Se der erro (400, 404, 500), falha aqui
-        
+# ---------------------------
+# 3️⃣ Esperar finalizar
+# ---------------------------
+def aguardar_transcricao(transcript_id):
+    endpoint = f"https://api.assemblyai.com/v2/transcript/{transcript_id}"
+    headers = {"authorization": ASSEMBLYAI_API_KEY}
+    while True:
+        response = requests.get(endpoint, headers=headers)
+        response.raise_for_status()
         resultado = response.json()
-        
-        # O caminho para o texto de resposta é este:
-        resumo = resultado['candidates'][0]['content']['parts'][0]['text']
-        print("✅ Resumo gerado.")
-        return resumo
 
-    except requests.exceptions.HTTPError as e:
-        print(f"\n🚨🚨🚨 Erro ao chamar a API REST do Gemini 🚨🚨🚨")
-        print(f"Erro: {e}")
-        try:
-            # Tenta mostrar o erro que a API mandou
-            erro_json = e.response.json()
-            print(f"Detalhes da API: {json.dumps(erro_json, indent=2)}")
-            if erro_json.get("error", {}).get("code") == 400:
-                 print("\nERRO 400: 'API key not valid'. Sua chave está errada, expirou ou você a expôs publicamente.")
-        except:
-            print(f"Resposta recebida (não-JSON): {e.response.text}")
-        return None
-    except Exception as e:
-        print(f"🚨 Erro inesperado ao processar a resposta do Gemini: {e}")
-        return None
+        status = resultado["status"]
+        if status == "completed":
+            return resultado
+        elif status == "error":
+            raise Exception(f"❌ Erro: {resultado['error']}")
+        else:
+            print("⏳ Processando... aguarde alguns segundos.")
+            time.sleep(5)
+
+# ---------------------------
+# 4️⃣ Exibir falas formatadas (para Console)
+# ---------------------------
+def mostrar_falas_console(resultado):
+    falas_formatadas = []
+    for item in resultado.get("utterances", []):
+        speaker = item["speaker"]
+        texto = fill(item["text"], width=90)
+        nome = "Hunter" if speaker == "A" else "Cliente"
+        # Adiciona cores para visualização no terminal
+        falas_formatadas.append(f"\033[1;36m{nome}:\033[0m {texto}\n")
+    return "\n".join(falas_formatadas)
+
+# ---------------------------
+# 4.1️⃣ Obter falas formatadas (para Arquivo TXT) - NOVO
+# ---------------------------
+def obter_falas_para_arquivo(resultado):
+    """Gera o texto das falas formatado, mas sem códigos de cor."""
+    falas_formatadas = []
+    for item in resultado.get("utterances", []):
+        speaker = item["speaker"]
+        texto = fill(item["text"], width=90)
+        nome = "Hunter" if speaker == "A" else "Cliente"
+        # Versão limpa, sem cores, para o arquivo
+        falas_formatadas.append(f"{nome}: {texto}\n")
+    return "\n".join(falas_formatadas)
 
 
 # ---------------------------
-# Montar transcrição completa estilizada E RESUMO
+# 5️⃣ Gerar resumo com GPT (garantido)
 # ---------------------------
-def transcricao_estilizada(transcricao_data, resumo_texto):
-    """
-    Formata a transcrição com nomes de falantes (Hunter/Cliente)
-    e anexa o resumo no final.
-    """
-    speaker_map = {
-        "spk_0": "Hunter",
-        "spk_1": "Cliente",
-        "A": "Hunter",
-        "B": "Cliente"
-    }
+def gerar_resumo(texto):
+    print("\n🤖 Gerando resumo inteligente (GPT)...")
+    resposta = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": "Resuma a conversa telefônica abaixo de forma objetiva, em português."},
+            {"role": "user", "content": texto}
+        ]
+    )
+    return resposta.choices[0].message.content.strip()
 
-    texto_estilizado = "=== Transcrição da Chamada ===\n\n"
+# ---------------------------
+# 6️⃣ Salvar resultado em TXT - NOVO
+# ---------------------------
+def salvar_em_arquivo(caminho_audio_original, transcricao_formatada, resumo_texto):
+    """Salva a transcrição e o resumo em um arquivo .txt."""
+    print(f"\n💾 Salvando resultado...")
     
-    if "utterances" in transcricao_data and transcricao_data["utterances"]:
-        for utt in transcricao_data["utterances"]:
-            speaker_label = utt.get("speaker", "A") 
-            nome = speaker_map.get(speaker_label, f"Falante {speaker_label}")
-            text = utt.get("text", "")
-            texto_estilizado += f"{nome}:\n    {text}\n\n"
-    else:
-        texto_total = transcricao_data.get("text", "Nenhum texto retornado.")
-        texto_estilizado += f"Texto Completo:\n    {texto_total}\n\n"
+    # Cria um nome de arquivo baseado no áudio original
+    # Ex: /path/to/audio.mp3 -> audio_resultado.txt
+    base_name = os.path.splitext(os.path.basename(caminho_audio_original))[0]
+    output_filename = f"{base_name}_transcricao_resumo.txt"
 
-    if resumo_texto:
-        texto_estilizado += "\n=== Resumo da Reunião (Gerado por IA) ===\n\n"
-        texto_estilizado += resumo_texto.strip()
-    else:
-        texto_estilizado += "\n=== Resumo da Reunião ===\n\nNão foi possível gerar o resumo.\n"
+    try:
+        with open(output_filename, "w", encoding="utf-8") as f:
+            f.write("🎙️ TRANSCRIÇÃO POR FALANTE\n")
+            f.write("───────────────────────────────────────────────────────────────────────────────\n")
+            f.write(transcricao_formatada) # Já formatada e com quebras de linha
+            f.write("\n\n")
+            f.write("🧠 RESUMO GERAL DA CONVERSA\n")
+            f.write("───────────────────────────────────────────────────────────────────────────────\n")
+            f.write(fill(resumo_texto, width=100)) # 'fill' para formatar o resumo
 
-    return texto_estilizado
+        print(f"✅ Arquivo salvo com sucesso em: {output_filename}")
+    except Exception as e:
+        print(f"❌ Erro ao salvar arquivo: {e}")
+
 
 # ---------------------------
-# Programa principal
+# 7️⃣ Executar tudo (era 6)
 # ---------------------------
 if __name__ == "__main__":
+    caminho_audio = "/home/duda/Documentos/projetos_ia/python_transcricao/teste/teste1.mp3"  # substitua pelo seu arquivo
+    audio_url = upload_audio(caminho_audio)
+    transcript_id = criar_transcricao(audio_url)
+    resultado = aguardar_transcricao(transcript_id)
+
+    print("\n🎙️ TRANSCRIÇÃO POR FALANTE:")
+    print("───────────────────────────────────────────────────────────────────────────────")
+    # Pega a versão com cores para o console
+    falas_para_console = mostrar_falas_console(resultado)
+    print(falas_para_console)
     
-    audio_file = "/home/duda/Documentos/projetos_ia/python_transcricao/teste/teste1.mp3" 
+    # Pega a versão limpa para o arquivo
+    falas_para_arquivo = obter_falas_para_arquivo(resultado)
 
-    try:
-        print(f"🎵 Fazendo upload de {audio_file}...")
-        audio_url = upload_audio(audio_file)
-        print("✅ Upload concluído:", audio_url)
+    texto_transcricao = resultado.get("text", "")
+    resumo = "" # Inicializa a variável
+    
+    if not texto_transcricao.strip():
+        print("❌ Não foi possível obter texto da transcrição.")
+    else:
+        resumo = gerar_resumo(texto_transcricao)
+        print("\n🧠 RESUMO GERAL DA CONVERSA:")
+        print("───────────────────────────────────────────────────────────────────────────────")
+        print(fill(resumo, width=100))
 
-        print("📜 Criando transcrição do áudio...")
-        transcricao_data = transcrever_audio(audio_url)
-        
-        resumo_gerado = None
-        if transcricao_data.get("status") == "completed":
-            # Chama a nova função REST
-            resumo_gerado = resumir_com_gemini_rest(transcricao_data)
-        else:
-            print("A transcrição falhou, não é possível gerar o resumo.")
-
-        texto_final = transcricao_estilizada(transcricao_data, resumo_gerado)
-        
-        print("\n" + ("="*30) + "\n")
-        print(texto_final)
-        print("\n" + ("="*30) + "\n")
-
-    except Exception as e:
-        print(f"\n🚨 O processamento foi interrompido por um erro.")
-        print(e)
+    # --- NOVO: Salva no arquivo ---
+    # Salva mesmo se o resumo estiver vazio, pelo menos guarda a transcrição
+    if falas_para_arquivo:
+        salvar_em_arquivo(caminho_audio, falas_para_arquivo, resumo)
+    else:
+        print("\nℹ️ Nada para salvar no arquivo.")
