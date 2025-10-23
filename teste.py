@@ -2,18 +2,19 @@ import requests
 import time
 from openai import OpenAI
 from textwrap import fill
-import os  # Necessário para manipular nomes de arquivos
+import os  
 
 # --- CONFIGURAÇÕES ---
 ASSEMBLYAI_API_KEY ="0721de2a4db34b48b847ffa592f368e1"
-OPENAI_API_KEY = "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"  # precisa de chave da OpenAI (GPT-4o-mini)
+OPENAI_API_KEY = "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"  
+PASTA_RESULTADOS = "transcricoes_salvas" 
+
 
 # Inicializa o cliente OpenAI
 client = OpenAI(api_key=OPENAI_API_KEY)
 
-# ---------------------------
-# 1️⃣ Upload do áudio
-# ---------------------------
+
+# Upload do áudio
 def upload_audio(file_path):
     print("🔼 Enviando áudio...")
     upload_url = "https://api.assemblyai.com/v2/upload"
@@ -23,9 +24,7 @@ def upload_audio(file_path):
     response.raise_for_status()
     return response.json()["upload_url"]
 
-# ---------------------------
-# 2️⃣ Criar transcrição (PT-BR)
-# ---------------------------
+# Criar transcrição 
 def criar_transcricao(audio_url):
     print("📝 Criando transcrição...")
     endpoint = "https://api.assemblyai.com/v2/transcript"
@@ -39,9 +38,8 @@ def criar_transcricao(audio_url):
     response.raise_for_status()
     return response.json()["id"]
 
-# ---------------------------
-# 3️⃣ Esperar finalizar
-# ---------------------------
+
+# Esperar finalizar
 def aguardar_transcricao(transcript_id):
     endpoint = f"https://api.assemblyai.com/v2/transcript/{transcript_id}"
     headers = {"authorization": ASSEMBLYAI_API_KEY}
@@ -59,9 +57,8 @@ def aguardar_transcricao(transcript_id):
             print("⏳ Processando... aguarde alguns segundos.")
             time.sleep(5)
 
-# ---------------------------
-# 4️⃣ Exibir falas formatadas (para Console)
-# ---------------------------
+
+# Exibir falas formatadas 
 def mostrar_falas_console(resultado):
     falas_formatadas = []
     for item in resultado.get("utterances", []):
@@ -72,9 +69,8 @@ def mostrar_falas_console(resultado):
         falas_formatadas.append(f"\033[1;36m{nome}:\033[0m {texto}\n")
     return "\n".join(falas_formatadas)
 
-# ---------------------------
-# 4.1️⃣ Obter falas formatadas (para Arquivo TXT)
-# ---------------------------
+
+# Obter falas formatadas 
 def obter_falas_para_arquivo(resultado):
     """Gera o texto das falas formatado, mas sem códigos de cor."""
     falas_formatadas = []
@@ -87,9 +83,8 @@ def obter_falas_para_arquivo(resultado):
     return "\n".join(falas_formatadas)
 
 
-# ---------------------------
-# 5️⃣ Gerar resumo com GPT (garantido)
-# ---------------------------
+
+# Gerar resumo com GPT 
 def gerar_resumo(texto):
     print("\n🤖 Gerando resumo inteligente (GPT)...")
     resposta = client.chat.completions.create(
@@ -101,60 +96,63 @@ def gerar_resumo(texto):
     )
     return resposta.choices[0].message.content.strip()
 
-# ---------------------------
-# 6️⃣ Salvar resultado em TXT
-# ---------------------------
+
+# Salvar resultado em TXT 
+
 def salvar_em_arquivo(caminho_audio_original, transcricao_formatada, resumo_texto):
-    """Salva a transcrição e o resumo em um arquivo .txt."""
+    """Salva a transcrição e o resumo em um arquivo .txt dentro da pasta PASTA_RESULTADOS."""
     print(f"\n💾 Salvando resultado...")
-    
-    # Cria um nome de arquivo baseado no áudio original
+
     base_name = os.path.splitext(os.path.basename(caminho_audio_original))[0]
     output_filename = f"{base_name}_transcricao_resumo.txt"
 
     try:
-        with open(output_filename, "w", encoding="utf-8") as f:
-            f.write("🎙️ TRANSCRIÇÃO POR FALANTE\n")
+        os.makedirs(PASTA_RESULTADOS, exist_ok=True)
+    except Exception as e:
+        print(f" Erro ao criar diretório '{PASTA_RESULTADOS}': {e}")
+        return 
+
+    caminho_completo = os.path.join(PASTA_RESULTADOS, output_filename)
+
+    try:
+        with open(caminho_completo, "w", encoding="utf-8") as f:
+            f.write("TRANSCRIÇÃO POR FALANTE\n")
             f.write("───────────────────────────────────────────────────────────────────────────────\n")
             f.write(transcricao_formatada) # Já formatada e com quebras de linha
             f.write("\n\n")
-            f.write("🧠 RESUMO GERAL DA CONVERSA\n")
+            f.write("RESUMO GERAL DA CONVERSA\n")
             f.write("───────────────────────────────────────────────────────────────────────────────\n")
             f.write(fill(resumo_texto, width=100)) # 'fill' para formatar o resumo
 
-        print(f"✅ Arquivo salvo com sucesso em: {output_filename}")
+        print(f"✅ Arquivo salvo com sucesso em: {caminho_completo}")
     except Exception as e:
-        print(f"❌ Erro ao salvar arquivo: {e}")
+        print(f" Erro ao salvar arquivo em '{caminho_completo}': {e}")
 
 
-# ---------------------------
-# 7️⃣ Executar tudo (Versão Original)
-# ---------------------------
+
+# Executar tudo 
 if __name__ == "__main__":
-    caminho_audio = "/home/duda/Documentos/projetos_ia/python_transcricao/teste/teste1.mp3"  # substitua pelo seu arquivo
-    
-    # Fluxo original, sem processamento
+    caminho_audio = "/home/duda/Documentos/projetos_ia/python_transcricao/teste/teste2.mp3"
+  
     audio_url = upload_audio(caminho_audio)
     transcript_id = criar_transcricao(audio_url)
     resultado = aguardar_transcricao(transcript_id)
 
-    print("\n🎙️ TRANSCRIÇÃO POR FALANTE:")
+    print("\n TRANSCRIÇÃO POR FALANTE:")
     print("───────────────────────────────────────────────────────────────────────────────")
-    # Pega a versão com cores para o console
     falas_para_console = mostrar_falas_console(resultado)
     print(falas_para_console)
-    
-    # Pega a versão limpa para o arquivo
+
     falas_para_arquivo = obter_falas_para_arquivo(resultado)
 
     texto_transcricao = resultado.get("text", "")
     resumo = "" # Inicializa a variável
     
     if not texto_transcricao.strip():
-        print("❌ Não foi possível obter texto da transcrição.")
+        print(" Não foi possível obter texto da transcrição.")
     else:
         resumo = gerar_resumo(texto_transcricao)
-        print("\n🧠 RESUMO GERAL DA CONVERSA:")
+        print("\n RESUMO GERAL DA CONVERSA:")
         print("───────────────────────────────────────────────────────────────────────────────")
         print(fill(resumo, width=100))
 
@@ -162,4 +160,4 @@ if __name__ == "__main__":
     if falas_para_arquivo:
         salvar_em_arquivo(caminho_audio, falas_para_arquivo, resumo)
     else:
-        print("\nℹ️ Nada para salvar no arquivo.")
+        print("\n Nada para salvar no arquivo.")
