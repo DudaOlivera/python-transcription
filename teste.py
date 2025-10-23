@@ -2,7 +2,7 @@ import requests
 import time
 from openai import OpenAI
 from textwrap import fill
-import os  # <<< ADICIONADO: Necessário para manipular nomes de arquivos
+import os  # Necessário para manipular nomes de arquivos
 
 # --- CONFIGURAÇÕES ---
 ASSEMBLYAI_API_KEY ="0721de2a4db34b48b847ffa592f368e1"
@@ -73,7 +73,7 @@ def mostrar_falas_console(resultado):
     return "\n".join(falas_formatadas)
 
 # ---------------------------
-# 4.1️⃣ Obter falas formatadas (para Arquivo TXT) - NOVO
+# 4.1️⃣ Obter falas formatadas (para Arquivo TXT)
 # ---------------------------
 def obter_falas_para_arquivo(resultado):
     """Gera o texto das falas formatado, mas sem códigos de cor."""
@@ -102,14 +102,13 @@ def gerar_resumo(texto):
     return resposta.choices[0].message.content.strip()
 
 # ---------------------------
-# 6️⃣ Salvar resultado em TXT - NOVO
+# 6️⃣ Salvar resultado em TXT
 # ---------------------------
 def salvar_em_arquivo(caminho_audio_original, transcricao_formatada, resumo_texto):
     """Salva a transcrição e o resumo em um arquivo .txt."""
     print(f"\n💾 Salvando resultado...")
     
     # Cria um nome de arquivo baseado no áudio original
-    # Ex: /path/to/audio.mp3 -> audio_resultado.txt
     base_name = os.path.splitext(os.path.basename(caminho_audio_original))[0]
     output_filename = f"{base_name}_transcricao_resumo.txt"
 
@@ -129,10 +128,12 @@ def salvar_em_arquivo(caminho_audio_original, transcricao_formatada, resumo_text
 
 
 # ---------------------------
-# 7️⃣ Executar tudo (era 6)
+# 7️⃣ Executar tudo (Versão Original)
 # ---------------------------
 if __name__ == "__main__":
     caminho_audio = "/home/duda/Documentos/projetos_ia/python_transcricao/teste/teste1.mp3"  # substitua pelo seu arquivo
+    
+    # Fluxo original, sem processamento
     audio_url = upload_audio(caminho_audio)
     transcript_id = criar_transcricao(audio_url)
     resultado = aguardar_transcricao(transcript_id)
@@ -157,8 +158,7 @@ if __name__ == "__main__":
         print("───────────────────────────────────────────────────────────────────────────────")
         print(fill(resumo, width=100))
 
-    # --- NOVO: Salva no arquivo ---
-    # Salva mesmo se o resumo estiver vazio, pelo menos guarda a transcrição
+    # --- Salva no arquivo ---
     if falas_para_arquivo:
         salvar_em_arquivo(caminho_audio, falas_para_arquivo, resumo)
     else:
