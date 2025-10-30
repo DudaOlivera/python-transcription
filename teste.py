@@ -201,7 +201,7 @@ def transcricao_estilizada(transcricao_data, resumo_texto):
 # ---------------------------
 if __name__ == "__main__":
     
-    audio_file = "/home/duda/Documentos/projetos_ia/python_transcricao/teste/teste1.mp3" 
+    audio_file = "zteste/teste1.mp3" 
 
     try:
         print(f"🎵 Fazendo upload de {audio_file}...")
