@@ -20,3 +20,6 @@ venv/
 
 # Editor
 .vscode/
+
+# Bancos de dados do validador (contêm dados das ligações)
+*.db
