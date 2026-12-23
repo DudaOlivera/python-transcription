@@ -80,7 +80,3 @@ A Pessoa 1 ligou para discutir [tópico]. A Pessoa 2 mencionou [ponto principal]
 ```
 
 O resumo vem de um modelo local menor e pode conter erros. Confira antes de usar.
-
-## Privacidade
-
-Áudios e transcrições podem ter dados de clientes. O `.gitignore` bloqueia arquivos de áudio e a pasta `transcricoes_salvas/`. A única exceção é `exemplos/exemplo.mp3`, um áudio de exemplo sem dados de clientes. Não coloque gravações reais no repositório.
