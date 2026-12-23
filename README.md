@@ -1,89 +1,86 @@
-# Transcritor e Resumidor de Áudio (AssemblyAI + OpenAI)
+# Transcritor e Resumidor de Áudio (AssemblyAI + Ollama)
 
-Este é um script em Python que automatiza o processo de transcrever arquivos de áudio e gerar um resumo inteligente da conversa.
+Script em Python que transcreve um arquivo de áudio e gera um resumo da conversa.
 
-Ele utiliza:
+  * **AssemblyAI** faz a transcrição em português e identifica quem está falando (diarização).
+  * **Ollama** gera o resumo localmente, de graça. O texto da transcrição não sai da sua máquina.
 
-  * **AssemblyAI** para a transcrição de áudio e identificação de falantes (diarização).
-  * **OpenAI (GPT-4o-mini)** para gerar um resumo objetivo do texto transcrito.
-
-O resultado final é salvo em um arquivo `.txt` formatado.
+O resultado é salvo em um arquivo `.txt`.
 
 ## Funcionalidades
 
-  * Faz upload de um arquivo de áudio local (ex: `.mp3`).
-  * Transcreve o áudio em português, identificando "Hunter" (Falante A) e "Cliente" (Falante B).
-  * Exibe a transcrição formatada no terminal.
-  * Envia a transcrição para a OpenAI e gera um resumo.
-  * Salva a transcrição completa e o resumo em um arquivo de texto (ex: `nome_do_audio_transcricao_resumo.txt`).
+  * Envia um áudio local (ex: `.mp3`) para a AssemblyAI.
+  * Transcreve em português e numera os falantes como "Pessoa 1", "Pessoa 2"..., na ordem em que cada um fala pela primeira vez.
+  * Mostra a transcrição no terminal, com uma cor por pessoa.
+  * Gera um resumo com um modelo local do Ollama.
+  * Salva transcrição e resumo em `transcricoes_salvas/<nome_do_audio>_transcricao_resumo.txt`.
 
 ## Instalação
 
-Recomenda-se o uso de um ambiente virtual (`venv`) para isolar as dependências.
+```bash
+python -m venv venv
+source venv/bin/activate        # Windows: .\venv\Scripts\activate
+pip install requests python-dotenv
+```
+
+Instale o [Ollama](https://ollama.com/download) e baixe o modelo:
 
 ```bash
-# Crie um ambiente virtual (ex: 'venv')
-python -m venv venv
-
-# Ative o ambiente (Linux/macOS)
-source venv/bin/activate
-# (Windows)
-# .\venv\Scripts\activate
-
-# Instale as bibliotecas necessárias
-pip install requests openai
+ollama pull llama3.1:8b-instruct-q4_K_M
 ```
+
+O modelo ocupa cerca de 5 GB e roda bem em uma GPU com 6 GB. Sem GPU ele também funciona, só que mais devagar.
 
 ## Configuração
 
-Antes de executar, você precisa configurar duas coisas diretamente no script Python:
-
-1.  **Chaves de API:**
-    Abra o arquivo (`.py`) e insira suas chaves de API nas seguintes variáveis:
-
-    ```python
-    ASSEMBLYAI_API_KEY ="SUA_CHAVE_DA_ASSEMBLYAI_AQUI"
-    OPENAI_API_KEY = "SUA_CHAVE_DA_OPENAI_AQUI"
-    ```
-
-2.  **Caminho do Áudio:**
-    Na parte final do script (`if __name__ == "__main__":`), altere a variável `caminho_audio` para apontar para o arquivo de áudio que você deseja processar.
-
-    ```python
-    if __name__ == "__main__":
-        caminho_audio = "/caminho/para/seu/audio.mp3"  # <-- MUDE AQUI
-        
-        # ... resto do código ...
-    ```
-
-## Como Usar
-
-Com seu ambiente virtual ativado e as configurações feitas, basta executar o script:
+Copie o arquivo de exemplo e coloque sua chave da AssemblyAI (em assemblyai.com/dashboard, seção API Keys):
 
 ```bash
-python seu_script.py
+cp .env.example .env
 ```
 
-O script irá exibir o progresso no terminal, incluindo o envio, o status de processamento, a transcrição final e o resumo.
+```
+ASSEMBLYAI_API_KEY=sua_chave_da_assemblyai
+PASTA_RESULTADOS=transcricoes_salvas
+```
+
+Opcionalmente, troque o modelo com `OLLAMA_MODEL=...` ou o endereço do Ollama com `OLLAMA_URL=...`.
+
+O `.env` está no `.gitignore`. Nunca faça commit dele.
+
+## Como usar
+
+Com o Ollama rodando (`ollama serve`, se ele não iniciar sozinho):
+
+```bash
+python teste.py caminho/para/audio.mp3
+```
+
+Sem argumento, o script usa o áudio de exemplo `teste/teste.mp3`:
+
+```bash
+python teste.py
+```
 
 ## Resultado
 
-Após a execução, um novo arquivo de texto será criado no mesmo diretório do script, com o nome baseado no seu arquivo de áudio.
-
-**Exemplo:** Se você processou `teste1.mp3`, o resultado será salvo em `teste1_transcricao_resumo.txt`.
-
-O conteúdo do arquivo será:
+Se você processou `ligacao.mp3`, o resultado fica em `transcricoes_salvas/ligacao_transcricao_resumo.txt`:
 
 ```txt
-🎙️ TRANSCRIÇÃO POR FALANTE
+TRANSCRIÇÃO POR FALANTE
 ───────────────────────────────────────────────────────────────────────────────
-Hunter: Olá, aqui é o Hunter, tudo bem?
-Cliente: Oi, tudo bem.
-Hunter: Eu estou ligando referente ao...
+Pessoa 1: Olá, tudo bem?
+Pessoa 2: Oi, tudo bem.
+Pessoa 1: Estou ligando referente ao...
 ...
 
-🧠 RESUMO GERAL DA CONVERSA
+RESUMO GERAL DA CONVERSA
 ───────────────────────────────────────────────────────────────────────────────
-O Hunter ligou para o Cliente para discutir [Tópico]. O Cliente mencionou [Ponto Principal].
-Ambos concordaram em [Próximo Passo].
+A Pessoa 1 ligou para discutir [tópico]. A Pessoa 2 mencionou [ponto principal]...
 ```
+
+O resumo vem de um modelo local menor e pode conter erros. Confira antes de usar.
+
+## Privacidade
+
+Áudios e transcrições podem ter dados de clientes. O `.gitignore` bloqueia arquivos de áudio e a pasta `transcricoes_salvas/`. A única exceção é `teste/teste.mp3`, um áudio de exemplo sem dados de clientes. Não coloque gravações reais no repositório.

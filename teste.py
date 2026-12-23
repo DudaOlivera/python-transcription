@@ -1,6 +1,5 @@
 import requests 
 import time
-from openai import OpenAI
 from textwrap import fill
 import os
 import sys
@@ -9,11 +8,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 ASSEMBLYAI_API_KEY = os.getenv("ASSEMBLYAI_API_KEY")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 PASTA_RESULTADOS = os.getenv("PASTA_RESULTADOS", "transcricoes_salvas") 
 
-# Inicializa o cliente OpenAI
-client = OpenAI(api_key=OPENAI_API_KEY)
+# Resumo feito localmente pelo Ollama (grátis, os dados não saem da máquina)
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1:8b-instruct-q4_K_M")
 
 
 # Upload do áudio
@@ -73,45 +72,71 @@ def aguardar_transcricao(transcript_id):
             sys.exit(1)
 
 
+# Cores do terminal, uma por pessoa (repete se houver mais pessoas que cores)
+CORES_CONSOLE = ["\033[1;31m", "\033[1;34m", "\033[1;32m", "\033[1;33m", "\033[1;35m", "\033[1;36m"]
+
+
+def numerar_falantes(resultado):
+    """Mapeia os rótulos da AssemblyAI (A, B, C...) para 1, 2, 3... na ordem em que cada um fala pela primeira vez."""
+    numeros = {}
+    for item in resultado.get("utterances", []):
+        numeros.setdefault(item["speaker"], len(numeros) + 1)
+    return numeros
+
+
 # Exibir falas formatadas 
 def mostrar_falas_console(resultado):
+    numeros = numerar_falantes(resultado)
     falas_formatadas = []
     for item in resultado.get("utterances", []):
-        speaker = item["speaker"]
+        n = numeros[item["speaker"]]
         texto = fill(item["text"], width=90)
-        nome = f"\033[1;31mSDR:\033[0m" if speaker == "A" else f"\033[1;34mCliente:\033[0m"
-        falas_formatadas.append(f"{nome} {texto}\n")
+        cor = CORES_CONSOLE[(n - 1) % len(CORES_CONSOLE)]
+        falas_formatadas.append(f"{cor}Pessoa {n}:\033[0m {texto}\n")
     return "\n".join(falas_formatadas)
 
 
 # Obter falas formatadas 
 def obter_falas_para_arquivo(resultado):
     """Gera o texto das falas formatado, mas sem códigos de cor."""
+    numeros = numerar_falantes(resultado)
     falas_formatadas = []
     for item in resultado.get("utterances", []):
-        speaker = item["speaker"]
+        n = numeros[item["speaker"]]
         texto = fill(item["text"], width=90)
-        nome = f"SDR" if speaker == "A" else f"Cliente"
-        falas_formatadas.append(f"{nome}: {texto}\n")
+        falas_formatadas.append(f"Pessoa {n}: {texto}\n")
     return "\n".join(falas_formatadas)
 
 
 
-# Gerar resumo com GPT 
+# Gerar resumo com Ollama (local)
 def gerar_resumo(texto):
-    print("\n🤖 Gerando resumo inteligente (GPT)...")
+    print(f"\n🤖 Gerando resumo com Ollama ({OLLAMA_MODEL})...")
+    # O Ollama corta o texto que passa do contexto sem avisar. Estima ~1 token
+    # a cada 3 caracteres e reserva espaço para a instrução e para a resposta.
+    num_ctx = min(32768, max(4096, len(texto) // 3 + 2048))
     try:
-        resposta = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": "Resuma a conversa telefônica abaixo de forma objetiva, em português."},
-                {"role": "user", "content": texto}
-            ]
+        response = requests.post(
+            f"{OLLAMA_URL}/api/chat",
+            json={
+                "model": OLLAMA_MODEL,
+                "stream": False,
+                "options": {"num_ctx": num_ctx, "temperature": 0.3},
+                "messages": [
+                    {"role": "system", "content": "Resuma a conversa telefônica abaixo de forma objetiva, em português."},
+                    {"role": "user", "content": texto},
+                ],
+            },
+            timeout=900,
         )
+        response.raise_for_status()
         print("✅ Resumo gerado.")
-        return resposta.choices[0].message.content.strip() 
+        return response.json()["message"]["content"].strip()
+    except requests.exceptions.ConnectionError:
+        print(f"❌ Não consegui conectar ao Ollama em {OLLAMA_URL}. Ele está rodando? (ollama serve)")
+        return "Erro ao gerar resumo."
     except Exception as e:
-        print(f"❌ Erro ao gerar resumo com OpenAI: {e}")
+        print(f"❌ Erro ao gerar resumo com Ollama: {e}")
         return "Erro ao gerar resumo."
 
 
@@ -152,7 +177,10 @@ def salvar_em_arquivo(caminho_audio_original, transcricao_formatada, resumo_text
 # Executar tudo 
 if __name__ == "__main__":
 
-    caminho_audio = "/home/duda/python_transcricao/teste/teste1.mp3"  
+    # Uso: python teste.py [caminho_do_audio]
+    caminho_audio = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "teste", "teste.mp3"
+    )
     # -----------------------------------------------------------
 
     if not os.path.exists(caminho_audio):

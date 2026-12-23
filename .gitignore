@@ -1,0 +1,22 @@
+# Chaves de API
+.env
+
+# Áudios e transcrições (podem conter dados de clientes)
+teste/*
+transcricoes_salvas/
+*.mp3
+*.wav
+*.m4a
+*.ogg
+
+# Exceção: áudio de teste público, pode ficar no repositório
+!teste/teste.mp3
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Editor
+.vscode/
