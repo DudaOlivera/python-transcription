@@ -78,5 +78,3 @@ RESUMO GERAL DA CONVERSA
 ───────────────────────────────────────────────────────────────────────────────
 A Pessoa 1 ligou para discutir [tópico]. A Pessoa 2 mencionou [ponto principal]...
 ```
-
-O resumo vem de um modelo local menor e pode conter erros. Confira antes de usar.
