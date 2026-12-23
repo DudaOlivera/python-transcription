@@ -53,13 +53,13 @@ O `.env` está no `.gitignore`. Nunca faça commit dele.
 Com o Ollama rodando (`ollama serve`, se ele não iniciar sozinho):
 
 ```bash
-python teste.py caminho/para/audio.mp3
+python transcrever.py caminho/para/audio.mp3
 ```
 
-Sem argumento, o script usa o áudio de exemplo `teste/teste.mp3`:
+Sem argumento, o script usa o áudio de exemplo `exemplos/exemplo.mp3`:
 
 ```bash
-python teste.py
+python transcrever.py
 ```
 
 ## Resultado
@@ -83,4 +83,4 @@ O resumo vem de um modelo local menor e pode conter erros. Confira antes de usar
 
 ## Privacidade
 
-Áudios e transcrições podem ter dados de clientes. O `.gitignore` bloqueia arquivos de áudio e a pasta `transcricoes_salvas/`. A única exceção é `teste/teste.mp3`, um áudio de exemplo sem dados de clientes. Não coloque gravações reais no repositório.
+Áudios e transcrições podem ter dados de clientes. O `.gitignore` bloqueia arquivos de áudio e a pasta `transcricoes_salvas/`. A única exceção é `exemplos/exemplo.mp3`, um áudio de exemplo sem dados de clientes. Não coloque gravações reais no repositório.

@@ -145,7 +145,7 @@ def salvar_em_arquivo(caminho_audio_original, transcricao_formatada, resumo_text
     """Salva a transcrição e o resumo em um arquivo .txt dentro da pasta PASTA_RESULTADOS."""
     print(f"\n💾 Salvando resultado...")
 
-    # Pega o nome do arquivo original (ex: "teste1.mp3") e remove a extensão
+    # Pega o nome do arquivo original (ex: "ligacao.mp3") e remove a extensão
     base_name = os.path.splitext(os.path.basename(caminho_audio_original))[0]
     output_filename = f"{base_name}_transcricao_resumo.txt"
 
@@ -177,9 +177,9 @@ def salvar_em_arquivo(caminho_audio_original, transcricao_formatada, resumo_text
 # Executar tudo 
 if __name__ == "__main__":
 
-    # Uso: python teste.py [caminho_do_audio]
+    # Uso: python transcrever.py [caminho_do_audio]
     caminho_audio = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "teste", "teste.mp3"
+        os.path.dirname(os.path.abspath(__file__)), "exemplos", "exemplo.mp3"
     )
     # -----------------------------------------------------------
 

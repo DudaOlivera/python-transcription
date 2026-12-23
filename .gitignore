@@ -2,15 +2,15 @@
 .env
 
 # Áudios e transcrições (podem conter dados de clientes)
-teste/*
+exemplos/*
 transcricoes_salvas/
 *.mp3
 *.wav
 *.m4a
 *.ogg
 
-# Exceção: áudio de teste público, pode ficar no repositório
-!teste/teste.mp3
+# Exceção: áudio de exemplo, pode ficar no repositório
+!exemplos/exemplo.mp3
 
 # Python
 __pycache__/
