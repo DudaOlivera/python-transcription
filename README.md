@@ -28,11 +28,11 @@ O resultado é salvo em um arquivo `.txt`.
 ## Arquitetura
 ```mermaid
 flowchart LR
-    A[Áudio local .mp3] -->|upload| B[AssemblyAI]
+    A[Áudio local .mp3] -->|upload| B[API externa: AssemblyAI]
     B -->|transcrição + falantes| C[transcrever.py]
     C -->|falas 'Pessoa N: ...'| D[Ollama local]
     D -->|resumo| C
-    C --> E[(transcricoes_salvas/*.txt)]
+    C --> E[transcricoes_salvas/*.txt]
 ```
 Fluxo: o áudio é enviado à AssemblyAI, que devolve as falas separadas por pessoa. O script envia esse texto ao Ollama, que roda na sua máquina e devolve o resumo. Transcrição e resumo são salvos em um `.txt`.
 
